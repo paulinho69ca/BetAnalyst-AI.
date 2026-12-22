@@ -1,0 +1,53 @@
+<!doctype html><html lang="pt-PT"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BetAnalyst AI · Futebol</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5ef;color:#122d2b;font:16px/1.5 system-ui}header{background:#092f2b;color:white}main,.shell{max-width:920px;margin:auto;padding:22px}header b{font-size:21px;letter-spacing:-1px}header i{color:#c2f77d;font-style:normal}small,footer{font-size:13px;color:#546d65}header small{color:#c7e4d7}header .shell,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}nav{justify-content:start;gap:4px}button{border:none;background:none;color:inherit;padding:10px 14px;cursor:pointer;font:600 14px system-ui;border-radius:22px}button.active{background:#123d38;color:white}h1{font-size:clamp(28px,5vw,44px);line-height:1.08;letter-spacing:-1.6px;margin:12px 0}article,.hero,details.info{background:white;border:1px solid #dfe5dc;padding:20px;border-radius:18px;margin:14px 0}.hero{background:#103f37;color:white;position:relative;overflow:hidden;border:0;padding:26px}.hero:after{content:'';position:absolute;border:2px solid #c0ef8830;border-radius:100%;width:210px;height:210px;right:-110px;top:-35px;pointer-events:none}.hero small{color:#c2f77d;font-weight:700;letter-spacing:1.5px}.hero p{max-width:620px;color:#d4ede5;margin-bottom:0}h2{font-size:20px;letter-spacing:-.6px}h3{margin:7px 0 15px}p{margin:10px 0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.grid div{background:#eff4ed;padding:10px;border-radius:10px}.grid b{display:block;font-size:clamp(15px,3vw,23px);font-variant-numeric:tabular-nums}.tag{background:#cdf891;border-radius:9px;padding:6px 10px;font-weight:700}summary{cursor:pointer;font-weight:650}details{margin-top:12px;font-size:14px}a{color:inherit}footer{margin:24px 0}select{font:inherit;padding:8px;border:1px solid #bdcdc6;border-radius:9px;background:white;color:inherit}#status{display:block;margin:14px 0}
+</style>
+<header><div class="shell"><b>◈ BetAnalyst <i>AI</i></b><small>Futebol · Simulação de 1 €</small></div></header>
+<main><nav><button class="active">Hoje</button><button>Calendário</button><button>Histórico</button></nav>
+<small id="status" role="status">A consultar o servidor…</small><section id="view"></section>
+<details class="info"><summary>Como são feitas as contas?</summary>
+<p>O modelo combina golos marcados e sofridos, fator casa, força Elo e distribuição de Poisson. Usa 8 a 18 jogos anteriores por equipa, dá mais peso aos recentes e mostra os dias desde o último jogo na liga. Os golos previstos são estimativas do modelo, sem dados de xG por remate, lesões ou onzes.</p>
+<p>Até três simples 1X2 por dia, por ordem de valor esperado (probabilidade × odd − 1). Odds médias entre 1,40 e 1,60, probabilidade mínima de 70%, vantagem de 5 pontos percentuais sobre 1/odd e valor esperado ≥ 5%. Sem hora ou com histórico desatualizado numa liga, as simulações diárias podem ser suspensas.</p>
+<p>Odds médias pré-fecho da <a href="https://football-data.co.uk/matches.php">Football-Data</a>, atualizadas por lotes. Podem não estar disponíveis numa casa. O histórico é recalculado com resultados anteriores a cada dia. As médias publicadas podem sofrer revisões. O teste não comprova lucros futuros.</p>
+<div id="coverage"></div></details><footer>Horário de Lisboa · Modelo experimental sem calibração independente. Sem apostas reais. O servidor consulta a fonte de hora a hora enquanto está ativo.</footer></main>
+<script>
+const el=id=>document.getElementById(id), euro=n=>n.toLocaleString('pt-PT',{style:'currency',currency:'EUR'}), pct=n=>(100*n).toFixed(1).replace('.',',')+'%', date=s=>s.split('-').reverse().join('/'), labels=['Casa','Empate','Fora']
+let data,tab=0,league=''
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+function grid(names,vals){return '<div class="grid">'+names.map((n,i)=>'<div><small>'+n+'</small><b>'+vals[i]+'</b></div>').join('')+'</div>'}
+function card(g,bet){
+let s='<article><div class="line"><small>'+g.league+' · '+date(g.day)+' '+esc(g.clock||'')+'</small>'+(g.score?'<b>'+g.score+' · '+euro(g.profit)+'</b>':'')+'</div><h3>'+esc(g.home)+' × '+esc(g.away)+'</h3>'
+if(bet)s+='<p><span class="tag">'+esc([g.home,'Empate',g.away][g.side])+' @ '+g.price.toFixed(2)+'</span></p><p>Modelo '+pct(g.p[g.side])+' · Equilíbrio '+pct(1/g.price)+' · VE '+pct(g.ev)+'</p>'
+if(g.p)s+=grid(labels,g.p.map(pct))+'<details><summary>Ver análise</summary><p>Golos previstos '+g.goals.join(' / ')+' · Jogos usados '+g.games.join(' / ')+' · Dias de intervalo '+g.rest.join(' / ')+' · Diferença Elo da casa '+g.elo+'</p>'+(g.odds?'<p>Odds 1X2 '+g.odds.join(' / ')+'<br>Mercado sem margem '+g.market.map(pct).join(' / ')+'</p>':'Odds indisponíveis')+'</details>'
+else s+='<small>Histórico insuficiente ou desatualizado</small>'
+return s+'</article>'}
+function hero(label,title,body){return '<div class="hero"><small>'+label+'</small><h1>'+title+'</h1><p>'+body+'</p></div>'}
+function draw(){
+document.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('active',i===tab))
+if(!data)return
+let d=data,s=d.stats,now=Date.now(),games=d.upcoming.filter(g=>!g.start||Date.parse(g.start)>now),today=games.filter(g=>g.day===d.today),p=d.picks.filter(g=>Date.parse(g.start)>now),html=''
+if(tab===0){
+let reason=!d.feed?'Calendário indisponível':d.errors.length?'Histórico incompleto':!today.length?'Sem jogos futuros no ficheiro de hoje':!today.some(g=>g.odds&&g.start)?'Faltam dados para simular':'Hoje sem seleções'
+html=hero('SIMPLES  /  '+date(d.today),p.length?p.length===1?'1 simulação':p.length+' simulações':reason,d.errors.length?'Dados em falta ou antigos em '+d.errors.join(', ')+'.':today.length+' jogos por disputar no ficheiro. Só entram simulações com odd média entre 1,40 e 1,60.')+p.map(g=>card(g,true)).join('')+'<h2>Jogos de hoje</h2>'+today.map(g=>card(g,false)).join('')
+}else if(tab===1){
+html='<div class="line"><h2>Próximos 7 dias</h2><select aria-label="Liga" id="league"><option value="">Todas as ligas</option>'+Object.keys(d.counts).map(l=>'<option '+(l===league?'selected':'')+'>'+l+'</option>').join('')+'</select></div>'+(games.filter(g=>!league||league===g.league).map(g=>card(g,false)).join('')||'<article>Sem jogos disponíveis neste lote.</article>')
+}else{
+html=hero('ÚLTIMOS 365 DIAS','Teste histórico','Simulação retrospetiva de 1 € por seleção. Os resultados podem mudar com revisões da fonte.')+grid(['Simulações','Acerto','Saldo'],[s.n,s.n?pct(s.wins/s.n):'—',s.n?euro(s.profit):'—'])+(s.tested?'<article><b>Erro de Brier · '+s.tested+' jogos</b><p>Modelo '+s.brier[0]+' · Mercado '+s.brier[1]+'</p><small>Quanto menor, melhor. Compara todas as probabilidades 1X2 disponíveis, incluindo jogos fora do filtro.</small></article>':'<p>Sem amostra disponível.</p>')+d.history.map(g=>card(g,true)).join('')
+}
+el('view').innerHTML=html
+if(el('league'))el('league').onchange=e=>{league=e.target.value;draw()}
+}
+document.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{tab=i;draw()})
+async function load(){
+try{
+let d=await (await fetch('/api')).json()
+if(d.loading){el('status').textContent='A calcular o histórico das seis ligas…';return setTimeout(load,4000)}
+if(d.failed||Date.now()-Date.parse(d.asof)>7200000)throw Error()
+data=d
+el('status').textContent='Consulta de dados · '+new Date(d.asof).toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'})
+el('coverage').innerHTML='<b>Resultados lidos</b><p>'+Object.entries(d.counts).map(([k,v])=>k+' '+v).join(' · ')+'</p>'
+draw()
+}catch{data=null;el('view').replaceChildren();el('status').textContent='Dados temporariamente indisponíveis. Nova tentativa automática.'}
+setTimeout(load,120000)}
+load()
+</script></html>
